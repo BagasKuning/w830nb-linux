@@ -9,7 +9,7 @@ Tested on one W830NB, firmware 1.0.6. Other Edifier models are untested and may 
 ## Requirements
 
 - Linux with BlueZ (`bluetoothctl`) and Python 3.10+
-- The headphone paired and connected to the computer
+- The headphone paired and connected to the computer over Bluetooth. Connecting the USB cable turns the headphone's Bluetooth off, so the tool cannot reach it in wired mode.
 - For the GUI: GTK 4 and libadwaita with PyGObject (preinstalled on recent Ubuntu/Fedora GNOME)
 
 No Python packages need to be installed.

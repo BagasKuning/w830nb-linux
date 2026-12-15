@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from w830nb import (
     CMD_BATTERY,
@@ -8,6 +10,7 @@ from w830nb import (
     parse_connected_devices,
     parse_custom_eq,
     take_frame,
+    usb_connected,
 )
 
 # Frames captured from a real W830NB (firmware 1.0.6) on 2026-12-15.
@@ -72,6 +75,25 @@ class ParseConnectedDevicesTest(unittest.TestCase):
 
     def test_returns_none_when_not_connected(self):
         self.assertIsNone(parse_connected_devices("Device 00:11:22:33:44:57 Some Keyboard\n"))
+
+
+class UsbConnectedTest(unittest.TestCase):
+    def make_sysfs(self, devices: dict[str, tuple[str, str] | None]) -> Path:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, ids in devices.items():
+            (root / name).mkdir()
+            if ids:
+                (root / name / "idVendor").write_text(ids[0] + "\n")
+                (root / name / "idProduct").write_text(ids[1] + "\n")
+        return root
+
+    def test_detects_w830nb(self):
+        sysfs = self.make_sysfs({"usb1": ("1d6b", "0002"), "1-0:1.0": None, "7-1": ("2d99", "e055")})
+        self.assertTrue(usb_connected(sysfs))
+
+    def test_other_devices_only(self):
+        sysfs = self.make_sysfs({"usb1": ("1d6b", "0002"), "1-2": ("3554", "f512")})
+        self.assertFalse(usb_connected(sysfs))
 
 
 if __name__ == "__main__":

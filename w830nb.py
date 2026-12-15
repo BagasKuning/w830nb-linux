@@ -8,8 +8,12 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 DEVICE_NAME = "EDIFIER W830NB"
+USB_VENDOR_ID = "2d99"
+USB_PRODUCT_ID = "e055"
+USB_SYSFS = Path("/sys/bus/usb/devices")
 CONTROL_CHANNEL = 30
 # RFCOMM 13 is the BES firmware-update service. Writing to it can brick the headphone.
 OTA_CHANNEL = 13
@@ -58,9 +62,26 @@ def find_address() -> str:
     except subprocess.CalledProcessError as e:
         raise DeviceNotFound(f"bluetoothctl failed: {e.stderr.strip() or e}")
     addr = parse_connected_devices(result.stdout)
-    if addr is None:
-        raise DeviceNotFound(f"no connected device named {DEVICE_NAME!r}; is the headphone connected?")
-    return addr
+    if addr is not None:
+        return addr
+    if usb_connected():
+        raise DeviceNotFound(
+            "the headphone is connected by USB cable, which turns its Bluetooth off; "
+            "this tool only works over Bluetooth, so unplug the cable and connect via Bluetooth"
+        )
+    raise DeviceNotFound(f"no connected device named {DEVICE_NAME!r}; is the headphone connected?")
+
+
+def usb_connected(sysfs: Path = USB_SYSFS) -> bool:
+    for device in sysfs.glob("*"):
+        try:
+            vendor = (device / "idVendor").read_text().strip()
+            product = (device / "idProduct").read_text().strip()
+        except FileNotFoundError:
+            continue
+        if (vendor, product) == (USB_VENDOR_ID, USB_PRODUCT_ID):
+            return True
+    return False
 
 
 @dataclass
